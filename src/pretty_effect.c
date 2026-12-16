@@ -15,6 +15,7 @@
 #include "driver/gpio.h"
 #include "charPixels.h"
 #include "esp_sleep.h"
+#include "esp_timer.h"
 #include "menu.h"
 #include "Controller.h"
 #include "../config.h"
@@ -22,7 +23,6 @@
 int splashScreenTimer;
 int colorCycle=0;
 int selectedIdx;
-int inputDelay;
 int lineMax;
 int selRom;
 
@@ -67,12 +67,17 @@ static inline uint16_t get_bgnd_pixel(int x, int y, int selectedIdx)
 	}
 }
 
-#define DEFAULT_MENU_DELAY 100
+// Real-time menu timing: these used to count calls and redraws, so they
+// changed with the redraw speed.
+#define MENU_REPEAT_MS 150	// how fast a held Up/Down moves the cursor
+#define SPLASH_MS 1200		// splash screen length unless a button cancels it
+static int64_t inputUntilUs;	// no new cursor move before this
+static int64_t splashUntilUs;
+
 // Deal with user activity during boot screen and menu
 void handleUserInput()
 {
-	if (inputDelay > 0)	inputDelay -= 1;
-	
+	const int64_t now = esp_timer_get_time();
 	int input = ReadControllerInput();
 	
 	if (splashScreenTimer > 0)
@@ -81,20 +86,20 @@ void handleUserInput()
 			// Immediately cancel splashscreen
 			//printf("Cancelling animation\n");
 			splashScreenTimer = 0;
-			inputDelay = DEFAULT_MENU_DELAY;
+			inputUntilUs = now + MENU_REPEAT_MS * 1000;
 		}
 	}
-	else if (inputDelay <= 0)
+	else if (now >= inputUntilUs)
 	{
 		if (isUpPressed(input) && selectedIdx > 0)
 		{
 			selectedIdx--;
-			inputDelay = DEFAULT_MENU_DELAY;
+			inputUntilUs = now + MENU_REPEAT_MS * 1000;
 		}
 		if (isDownPressed(input) && selectedIdx < lineMax-1)
 		{
 			selectedIdx++;
-			inputDelay = DEFAULT_MENU_DELAY;
+			inputUntilUs = now + MENU_REPEAT_MS * 1000;
 		}
 		if (isAPressed(input) || isBPressed(input) || isStartPressed(input))
 			selRom = selectedIdx;
@@ -126,8 +131,8 @@ static int8_t xcomp[320], ycomp[240];*/
 
 void drawRows(uint16_t *dest, int y, int rowCount)
 {
-	if (splashScreenTimer > 0)
-		splashScreenTimer--;
+	if (splashScreenTimer > 0 && esp_timer_get_time() >= splashUntilUs)
+		splashScreenTimer = 0;
 
 	for (int yy = y; yy < y + rowCount; yy++)
 	{
@@ -146,9 +151,10 @@ void drawRows(uint16_t *dest, int y, int rowCount)
 //initialize varibles for "timers" and input, gpios and load picture
 esp_err_t menuInit()
 {
-	splashScreenTimer = 240;
+	splashScreenTimer = 1;	// non-zero while the splash screen shows
+	splashUntilUs = esp_timer_get_time() + SPLASH_MS * 1000;
 	selectedIdx = 0;
-	inputDelay = 0;
+	inputUntilUs = 0;
 	lineMax = 0;
 	UpdateMode = 0;	//default to interlaced mode
 #ifdef FULL_SCREEN

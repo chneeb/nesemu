@@ -433,7 +433,7 @@ static char* selectRomFromMenu(spi_device_handle_t spi)
             //touch line[sending_line]; the SPI sending process is still reading from that.
         }
 
-        vTaskDelay(150 / portTICK_PERIOD_MS);
+        vTaskDelay(pdMS_TO_TICKS(10)); // just a yield: input and splash timing are in real time (pretty_effect.c)
     
 	} while ( getSelRom() == NO_ROM_SELECTED );
 		
