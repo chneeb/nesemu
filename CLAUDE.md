@@ -1,13 +1,27 @@
 # CLAUDE.md — ESP32 NES Emulator (nesemu)
 
 ## Project Overview
-Arduino IDE project that emulates a NES on an ESP32 with an ILI9341 320x240 TFT display.
-Based on the nofrendo NES emulator, ported to ESP32 and wrapped in the Arduino framework.
+ESP-IDF project that emulates a NES on an ESP32 with an ILI9341 320x240 TFT display.
+Based on the nofrendo NES emulator, ported to ESP32; originally an Arduino sketch.
 
 ## Build
-- **IDE**: Arduino IDE (tested with v1.8.13, ESP32 lib v1.04)
-- **Entry point**: `nesemu.ino`
-- **Config**: `config.h` — all pin mappings, feature flags, and controller selection live here
+- **ESP-IDF 5.5.x** (tested with 5.5.6):
+  ```
+  . ~/esp/esp-idf-v5.5.6/export.sh
+  idf.py build
+  idf.py -p /dev/ttyUSB0 flash monitor
+  ```
+- **Entry point**: `main/main.c` (`app_main`: mounts the SD card, `ControllerInit()`, `runMenu()`, `nofrendo_main()`).
+  `nesemu.ino` is the old Arduino entry point and is no longer built.
+- **Sources**: `src/` and `src/mappers/`, globbed by `main/CMakeLists.txt`. Old nofrendo code: warnings are
+  relaxed there and `-fcommon` is needed (tentative definitions in headers).
+- **Config**: `config.h` — all pin mappings, feature flags, and controller selection live here.
+  `CHEAP_YELLOW_DISPLAY_CONF` picks the CYD pin set; off = the hand-wired ESP32 (LCD reset 16, backlight 4).
+- **Partitions**: `partitions.csv`. The selected ROM is copied from the SD card into the `app1` partition and
+  memory-mapped, so `app1` must stay.
+- **SD card**: ROMs and `roms.txt` live in `ROM_DIR` (`/spiffs/nesemu` = `/nesemu` on the card). The card runs
+  at `CONFIG_SD_FREQ_KHZ` (10 MHz): at 20 MHz IDF 5's SCR check fails with a CRC error (0x109) on fly leads.
+- **Pins**: GPIO 23 is the LCD's MOSI; nothing else may be wired to it (a pad on 23 blanks the display).
 
 ## Key Architecture
 - Emulation runs on core 1; video SPI transfer runs as a separate task on core 0 (`RUN_VIDEO_AS_TASK`)
@@ -42,16 +56,21 @@ Only one controller type can be active at a time — set via `#define` in `confi
 | `CONFIG_HW_CONTROLLER_SNES` | SNES controller | Active-low, shift-register |
 | `CONFIG_HW_CONTROLLER_PSX` | PSX/PS2 controller | SPI protocol |
 | `CONFIG_HW_CONTROLLER_GPIO` | Raw GPIO buttons | Direct pin reads |
-| `CONFIG_HW_CONTROLLER_NESMINI` | NES Classic Mini (I2C) | Active-high; see wii_i2c.{h,c} |
+| `CONFIG_HW_CONTROLLER_NESMINI` | NES Classic Mini (I2C) | Active-high; driver in `Controller.c` |
 
 ### NESMINI I2C Notes (important)
-- Uses Wii extension controller protocol over I2C at address `0x52`
-- Full 3-step init sequence is required: `{0xf0,0x55}`, `{0xfb,0x00}`, `{0xfe,0x03}` — the `{0xfe,0x03}` step is critical for clone hardware
-- Arduino's Wire library pre-initializes I2C port 0; must call `i2c_driver_delete()` + `periph_module_reset(PERIPH_I2C0_MODULE)` before `i2c_driver_install()` to avoid timeout errors (done in `wii_i2c_setup_i2c()`)
-- `NESMINI_poll()` in `Controller.c` manually decodes raw 8-byte I2C data (does **not** use `wii_i2c_decode_nesmini()`); returns 1 in a bit position when that button is pressed
-- `ReadControllerInput()` for NESMINI uses `bit` directly (no `!`) because the decode already inverts the active-low hardware signal
-- Default pins: SDA=GPIO21, SCL=GPIO22
-- `WII_I2C_ENABLE_MULTI_CORE` in `wii_i2c.h` enables a background FreeRTOS task for I2C reads (currently disabled, set to 0)
+- Uses Wii extension controller protocol over I2C at address `0x52`, IDF 5 `i2c_master` driver
+  (ported from pico-tunes `backend/restouch/kbd.c`)
+- Set-up: `{0xf0,0x55}`, `{0xfb,0x00}`, `{0xfe,0x03}` with 10 ms between the writes — a missed one can leave the
+  pad in another report format; `{0xfe,0x03}` selects 8-byte reports (buttons active low in bytes 6 and 7)
+- Hot-pluggable: set-up is retried every second until the pad answers. A NACK means absent; after 3 timeouts in a
+  row the bus is reset (`i2c_master_bus_reset`)
+- `NESMINI_poll()` reads the pad at most every 10 ms and returns the cached state in between: the boot menu calls
+  `ReadControllerInput()` 60 times per redraw and one read takes ~1.5 ms
+- `NESMINI_poll()` returns 1 in a bit position when that button is pressed, so `ReadControllerInput()` uses
+  `bit` directly (no `!`)
+- `ControllerInit()` runs again when a game starts (`video_audio.c`); `NESMINI_init()` keeps the existing bus
+- Pins: SDA=GPIO21, SCL=GPIO22 (CYD: SDA=22, SCL=27 on CN1)
 
 ## Button/Input Convention
 `ReadControllerInput()` returns a 16-bit value starting at `0xFFFF` (PSX active-low convention).
@@ -79,9 +98,8 @@ Toggled by the MENU_BUTTON combo. Controls while menu is open:
 | File | Purpose |
 |------|---------|
 | `config.h` | All hardware config, pin maps, feature flags |
-| `nesemu.ino` | Arduino setup/loop, filesystem mount |
+| `main/main.c` | IDF entry point, SD card mount |
 | `src/Controller.c` | Controller init, polling, `ReadControllerInput()`, in-game overlay menu logic |
-| `src/wii_i2c.{c,h}` | Wii I2C extension protocol driver (nunchuk, classic, NES Mini) |
 | `src/pretty_effect.c` | Menu renderer: splash screen, ROM list display, user input handling for menu |
 | `src/video_audio.c` | LCD blit and audio output |
 | `src/menu.c` | ROM list loading (`roms.txt`), `runMenu()` entry point |

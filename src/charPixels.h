@@ -1,9 +1,11 @@
 #include <string.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <dirent.h>
 #include "menu.h"
 #include "esp_system.h"
-#include "esp_event.h"
-#include "esp_event_loop.h"
+
+
 #include "esp_partition.h"
 #include "nvs_flash.h"
 #include "charData.h"
@@ -23,6 +25,16 @@ bool cpGetPixel(char cpChar, int cp1, int cp2)
 void initRomList()
 {
 	FILE *romsFile = fopen(ROM_LIST, "r");
+	if (romsFile == NULL)
+	{
+		printf("Cannot open %s. Files in %s:\n", ROM_LIST, ROM_DIR);
+		DIR *dir = opendir(ROM_DIR);
+		struct dirent *ent;
+		while (dir && (ent = readdir(dir)) != NULL)
+			printf("  %s\n", ent->d_name);
+		if (dir) closedir(dir);
+		while (1) vTaskDelay(1000);
+	}
 	char line[64];
 	entryCount = -1;
 	while (fgets(line, 64, romsFile) != NULL)

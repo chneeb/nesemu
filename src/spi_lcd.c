@@ -17,10 +17,10 @@
 #include <math.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "driver/periph_ctrl.h"
+#include "esp_private/periph_ctrl.h"
 #include "driver/spi_master.h"
 #include "rom/ets_sys.h"
-#include "rom/gpio.h"
+#include "esp32/rom/gpio.h"
 #include "soc/gpio_reg.h"
 #include "soc/gpio_sig_map.h"
 #include "soc/gpio_struct.h"
@@ -886,43 +886,43 @@ void IRAM_ATTR ili9341_write_Iframe(const uint16_t xs, const uint16_t ys, const 
 				else if (xStr)			
 				{
 					//Color from palette is already byte swizzled
-					temp[0] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[1] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[2] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[3] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[4] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[5] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[6] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[7] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[8] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[9] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[10] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[11] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[12] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[13] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[14] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[15] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
+					temp[0] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[1] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[2] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[3] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[4] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[5] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[6] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[7] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[8] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[9] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[10] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[11] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[12] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[13] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[14] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[15] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
 				}
 #endif				
 #endif			
 				else
 				{	//Color from palette is already byte swizzled
-					temp[0] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[1] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[2] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[3] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[4] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[5] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[6] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[7] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[8] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[9] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[10] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[11] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[12] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[13] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[14] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[15] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
+					temp[0] = myPalette[src_ptr[0]] | (myPalette[src_ptr[1]] << 16);
+					temp[1] = myPalette[src_ptr[2]] | (myPalette[src_ptr[3]] << 16);
+					temp[2] = myPalette[src_ptr[4]] | (myPalette[src_ptr[5]] << 16);
+					temp[3] = myPalette[src_ptr[6]] | (myPalette[src_ptr[7]] << 16);
+					temp[4] = myPalette[src_ptr[8]] | (myPalette[src_ptr[9]] << 16);
+					temp[5] = myPalette[src_ptr[10]] | (myPalette[src_ptr[11]] << 16);
+					temp[6] = myPalette[src_ptr[12]] | (myPalette[src_ptr[13]] << 16);
+					temp[7] = myPalette[src_ptr[14]] | (myPalette[src_ptr[15]] << 16);
+					temp[8] = myPalette[src_ptr[16]] | (myPalette[src_ptr[17]] << 16);
+					temp[9] = myPalette[src_ptr[18]] | (myPalette[src_ptr[19]] << 16);
+					temp[10] = myPalette[src_ptr[20]] | (myPalette[src_ptr[21]] << 16);
+					temp[11] = myPalette[src_ptr[22]] | (myPalette[src_ptr[23]] << 16);
+					temp[12] = myPalette[src_ptr[24]] | (myPalette[src_ptr[25]] << 16);
+					temp[13] = myPalette[src_ptr[26]] | (myPalette[src_ptr[27]] << 16);
+					temp[14] = myPalette[src_ptr[28]] | (myPalette[src_ptr[29]] << 16);
+					temp[15] = myPalette[src_ptr[30]] | (myPalette[src_ptr[31]] << 16); src_ptr += 32;
 					x += 32;
 				}
 		
@@ -1165,43 +1165,43 @@ void IRAM_ATTR ili9341_write_Pframe(const uint16_t xs, const uint16_t ys, const 
 				else if (xStr)			
 				{
 					//Color from palette is already byte swizzled
-					temp[0] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[1] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[2] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[3] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[4] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[5] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[6] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[7] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[8] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[9] =  myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[10] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[11] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[12] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[13] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[14] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
-					temp[15] = myPalette[data[y][scaleX[x++]]] | (myPalette[data[y][scaleX[x++]]] << 16);
+					temp[0] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[1] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[2] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[3] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[4] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[5] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[6] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[7] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[8] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[9] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[10] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[11] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[12] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[13] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[14] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
+					temp[15] = myPalette[data[y][scaleX[x]]] | (myPalette[data[y][scaleX[x + 1]]] << 16); x += 2;
 				}
 #endif
 #endif			
 				else
 				{	//Color from palette is already byte swizzled
-					temp[0] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[1] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[2] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[3] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[4] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[5] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[6] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[7] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[8] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[9] =  myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[10] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[11] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[12] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[13] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[14] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
-					temp[15] = myPalette[*src_ptr++] | (myPalette[*src_ptr++] << 16);
+					temp[0] = myPalette[src_ptr[0]] | (myPalette[src_ptr[1]] << 16);
+					temp[1] = myPalette[src_ptr[2]] | (myPalette[src_ptr[3]] << 16);
+					temp[2] = myPalette[src_ptr[4]] | (myPalette[src_ptr[5]] << 16);
+					temp[3] = myPalette[src_ptr[6]] | (myPalette[src_ptr[7]] << 16);
+					temp[4] = myPalette[src_ptr[8]] | (myPalette[src_ptr[9]] << 16);
+					temp[5] = myPalette[src_ptr[10]] | (myPalette[src_ptr[11]] << 16);
+					temp[6] = myPalette[src_ptr[12]] | (myPalette[src_ptr[13]] << 16);
+					temp[7] = myPalette[src_ptr[14]] | (myPalette[src_ptr[15]] << 16);
+					temp[8] = myPalette[src_ptr[16]] | (myPalette[src_ptr[17]] << 16);
+					temp[9] = myPalette[src_ptr[18]] | (myPalette[src_ptr[19]] << 16);
+					temp[10] = myPalette[src_ptr[20]] | (myPalette[src_ptr[21]] << 16);
+					temp[11] = myPalette[src_ptr[22]] | (myPalette[src_ptr[23]] << 16);
+					temp[12] = myPalette[src_ptr[24]] | (myPalette[src_ptr[25]] << 16);
+					temp[13] = myPalette[src_ptr[26]] | (myPalette[src_ptr[27]] << 16);
+					temp[14] = myPalette[src_ptr[28]] | (myPalette[src_ptr[29]] << 16);
+					temp[15] = myPalette[src_ptr[30]] | (myPalette[src_ptr[31]] << 16); src_ptr += 32;
 					x += 32;
 				}
 		

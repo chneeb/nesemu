@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <Arduino.h>
+#include "arduino_compat.h"
 #include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -22,11 +22,13 @@
 #include "soc/gpio_struct.h"
 #include "../config.h"
 #include "pretty_effect.h"
-#include "esp_deep_sleep.h"
+#include "esp_sleep.h"
 #include "Controller.h"
 
 #ifdef CONFIG_HW_CONTROLLER_NESMINI
-#include "wii_i2c.h"
+#include "driver/i2c_master.h"
+#include "esp_log.h"
+#include "esp_timer.h"
 #endif
 
 //Bit0 Bit1 Bit2 Bit3 Bit4 Bit5 Bit6 Bit7
@@ -167,37 +169,118 @@ enum NESMINI_Button
   NESMINI_RIGHT = 7,
 };
 
+// NES Classic Mini controller: Nintendo's I2C extension protocol at 0x52,
+// after pico-tunes' backend/restouch/kbd.c. Unencrypted set-up, then 8-byte
+// reports with the buttons active low in bytes 6 and 7. The pad can be
+// plugged in at any time: set-up is retried every second until it answers.
+// A NACK means the pad is absent; after a few timeouts in a row the bus is
+// freed (SCL clocked until SDA is released) and the I2C block restarted.
+#define NESMINI_ADDR          0x52
+#define NESMINI_TIMEOUT_MS    10
+#define NESMINI_RETRY_US      1000000
+#define NESMINI_POLL_US       10000   // the menu asks 60x per redraw; one I2C read takes ~1.5 ms
+#define NESMINI_FAILS_BEFORE_RECOVERY 3
+
+static i2c_master_bus_handle_t nesmini_bus;
+static i2c_master_dev_handle_t nesmini_dev;
+static bool nesmini_ready;
+static int64_t nesmini_next_setup_us;
+static int nesmini_fails;
+static int nesmini_buttons;
+static int64_t nesmini_next_poll_us;
+
+// True if the transfer worked. Only timeouts count towards freeing the bus.
+static bool nesmini_ok(esp_err_t err)
+{
+  if (err == ESP_OK)
+  {
+    nesmini_fails = 0;
+    return true;
+  }
+  if (err == ESP_ERR_TIMEOUT && ++nesmini_fails >= NESMINI_FAILS_BEFORE_RECOVERY)
+  {
+    printf("NESMINI: I2C stuck, recovering the bus\n");
+    i2c_master_bus_reset(nesmini_bus);
+    nesmini_fails = 0;
+  }
+  return false;
+}
+
+static bool nesmini_write2(uint8_t reg, uint8_t val)
+{
+  const uint8_t msg[2] = {reg, val};
+  return nesmini_ok(i2c_master_transmit(nesmini_dev, msg, sizeof(msg), NESMINI_TIMEOUT_MS));
+}
+
+// The controller needs time between the writes; a missed one can leave it
+// in another report format.
+static bool nesmini_setup()
+{
+  if (!nesmini_write2(0xF0, 0x55)) return false;
+  vTaskDelay(pdMS_TO_TICKS(10));
+  if (!nesmini_write2(0xFB, 0x00)) return false;
+  vTaskDelay(pdMS_TO_TICKS(10));
+  return nesmini_write2(0xFE, 0x03); // 8-byte reports
+}
+
 //This has to be initialized once
 void NESMINI_init()
 {
-	int i2c_error = 0;
-  if (i2c_error = wii_i2c_init(0 /*WII_I2C_PORT*/, CONFIG_HW_NESMINI_SDA, CONFIG_HW_NESMINI_SCL) != 0) {
-    printf("ERROR initializing wii i2c controller, %d\n", i2c_error);
-    return;
-  }
+  // ControllerInit() runs again when a game starts: keep the bus we have
+  if (nesmini_bus) return;
+  i2c_master_bus_config_t bus_cfg = {
+    .i2c_port = I2C_NUM_0,
+    .sda_io_num = CONFIG_HW_NESMINI_SDA,
+    .scl_io_num = CONFIG_HW_NESMINI_SCL,
+    .clk_source = I2C_CLK_SRC_DEFAULT,
+    .glitch_ignore_cnt = 7,
+    .flags.enable_internal_pullup = true,
+  };
+  ESP_ERROR_CHECK(i2c_new_master_bus(&bus_cfg, &nesmini_bus));
+  i2c_device_config_t dev_cfg = {
+    .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+    .device_address = NESMINI_ADDR,
+    .scl_speed_hz = 100000,
+  };
+  ESP_ERROR_CHECK(i2c_master_bus_add_device(nesmini_bus, &dev_cfg, &nesmini_dev));
+  // An absent pad NACKs every second; that is expected, so keep it quiet
+  esp_log_level_set("i2c.master", ESP_LOG_NONE);
 
-  const unsigned char *ident = wii_i2c_read_ident();
-  unsigned int controller_type = 0;
-
-  controller_type = wii_i2c_decode_ident(ident);
-  switch (controller_type) {
-  case WII_I2C_IDENT_NUNCHUK: printf("-> nunchuk detected\n"); break;
-  case WII_I2C_IDENT_CLASSIC: printf("-> classic controller detected\n"); break;
-  case WII_I2C_IDENT_NESMINI: printf("-> nes mini controller detected\n"); break;
-  default:                    printf("-> unknown controller detected: 0x%06x\n", controller_type); break;
-  }
-  wii_i2c_request_state();
+  nesmini_ready = nesmini_setup();
+  nesmini_next_setup_us = esp_timer_get_time() + NESMINI_RETRY_US;
+  printf("NESMINI: controller %s (SDA %d, SCL %d)\n", nesmini_ready ? "found" : "not found yet",
+         CONFIG_HW_NESMINI_SDA, CONFIG_HW_NESMINI_SCL);
 }
 
+// Returns 1 in a button's bit position while it is pressed
 int NESMINI_poll()
 {
-  const unsigned char *data = wii_i2c_read_state();
-  wii_i2c_request_state();
-  int buttons = 0;
-  //wii_i2c_nesmini_state state;
-  //wii_i2c_decode_nesmini(data, &state);
+  const int64_t now = esp_timer_get_time();
+  if (now < nesmini_next_poll_us) return nesmini_buttons;
+  nesmini_next_poll_us = now + NESMINI_POLL_US;
+  nesmini_buttons = 0;
 
-  if(data != NULL) {
+  if (!nesmini_ready)
+  {
+    if (now < nesmini_next_setup_us) return 0;
+    nesmini_next_setup_us = now + NESMINI_RETRY_US;
+    if (!(nesmini_ready = nesmini_setup())) return 0;
+    printf("NESMINI: controller found\n");
+  }
+
+  const uint8_t req = 0x00;
+  uint8_t data[8];
+  if (!nesmini_ok(i2c_master_transmit(nesmini_dev, &req, 1, NESMINI_TIMEOUT_MS)))
+  {
+    nesmini_ready = false;
+    printf("NESMINI: controller lost\n");
+    return 0;
+  }
+  esp_rom_delay_us(200); // the controller needs a moment before the read
+  if (!nesmini_ok(i2c_master_receive(nesmini_dev, data, sizeof(data), NESMINI_TIMEOUT_MS)))
+    return 0;
+
+  int buttons = 0;
   buttons |= ((data[7] & 0x10) ? 0 : 1 << NESMINI_A);
   buttons |= ((data[7] & 0x40) ? 0 : 1 << NESMINI_B);
   buttons |= ((data[6] & 0x10) ? 0 : 1 << NESMINI_SELECT);
@@ -206,8 +289,7 @@ int NESMINI_poll()
   buttons |= ((data[6] & 0x40) ? 0 : 1 << NESMINI_DOWN);
   buttons |= ((data[7] & 0x02) ? 0 : 1 << NESMINI_LEFT);
   buttons |= ((data[6] & 0x80) ? 0 : 1 << NESMINI_RIGHT);
-  }
-
+  nesmini_buttons = buttons;
   return buttons;
 }
 #endif
@@ -407,10 +489,10 @@ int ReadControllerInput()
     	{
     		bright = -2;
     		shutdown = 1;
-    		esp_deep_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_AUTO);
+    		esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_AUTO);
     		gpio_pullup_dis(CONFIG_HW_GPIO_POWER);
     		gpio_pulldown_en(CONFIG_HW_GPIO_POWER);
-    		esp_deep_sleep_enable_ext0_wakeup(CONFIG_HW_GPIO_POWER, 1);
+    		esp_sleep_enable_ext0_wakeup(CONFIG_HW_GPIO_POWER, 1);
 
     		vTaskDelay(1500);
     		esp_deep_sleep_start();

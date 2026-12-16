@@ -88,7 +88,7 @@ char *selectedRomFilename;
 char *osd_getromdata()
 {
   char *romdata;
-  spi_flash_mmap_handle_t handle;
+  esp_partition_mmap_handle_t handle;
   esp_err_t err;
 
   // Locate our target ROM partition where the file will be loaded
@@ -168,7 +168,7 @@ char *osd_getromdata()
 #endif
 
   // Memory-map the ROM partition, which results in 'data' pointer changing to memory-mapped location
-  err = esp_partition_mmap(part, 0, fileSize, SPI_FLASH_MMAP_DATA, (const void **)&romdata, &handle);
+  err = esp_partition_mmap(part, 0, fileSize, ESP_PARTITION_MMAP_DATA, (const void **)&romdata, &handle);
   if (err != ESP_OK)
     printf("Couldn't map rom partition!\n");
   printf("Initialized. ROM @ %p\n", romdata);

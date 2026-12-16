@@ -102,10 +102,10 @@ void handleUserInput()
 	if (isSelectPressed(input) )
 	{
 		printf("Entering deep sleep\n");
-		esp_deep_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_AUTO);
+		esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_AUTO);
 		gpio_pullup_dis(CONFIG_HW_GPIO_SELECT);
 		gpio_pulldown_en(CONFIG_HW_GPIO_SELECT);
-		esp_deep_sleep_enable_ext0_wakeup(CONFIG_HW_GPIO_SELECT, 1);
+		esp_sleep_enable_ext0_wakeup(CONFIG_HW_GPIO_SELECT, 1);
 
 		vTaskDelay(1000);
 		esp_deep_sleep_start();

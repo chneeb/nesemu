@@ -239,6 +239,10 @@ static bitmap_t *lock_write(void)
 	//   SDL_LockSurface(mySurface);
 	//myBitmap = bmp_createhw((uint8 *)fb, xWidth, yHight, xWidth * 2); //SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH*2);
 	//return myBitmap;
+	// No pixels: custom_blit sends frames straight to the LCD. vid_drv.c still
+	// reads the size (vid_findmode logs it), so a NULL here crashes on game start.
+	static bitmap_t screen_info = {SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH, true, NULL};
+	return &screen_info;
 }
 
 /* release the resource */

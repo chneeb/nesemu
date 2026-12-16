@@ -4,6 +4,22 @@
 ![NESEMU](extras/LCD.jpg)
 **NESEMU** Compiles with Arduino IDE framework and flash/upload the binary to an ESP32 (above WEMOS D1 mini).
 
+## Build and flash (ESP-IDF)
+
+ESP-IDF 5.5.x (tested with 5.5.6):
+
+    . ~/esp/esp-idf-v5.5.6/export.sh
+    idf.py build
+    idf.py -p /dev/ttyUSB0 flash monitor
+
+`main/main.c` is the IDF entry point (it replaces `nesemu.ino`); the emulator sources stay in `src/`.
+Pins and options are still set in `config.h`. The partition table (`partitions.csv`) has a 2.4 MB
+`app1` partition: the selected ROM is copied there from the SD card and run from flash.
+
+ROMs and `roms.txt` live in `ROM_DIR` on the SD card (`/nesemu` by default, set in `config.h`).
+The SD card runs at `CONFIG_SD_FREQ_KHZ` (10 MHz): at 20 MHz, fly-lead wiring fails IDF 5's
+link check with a CRC error (`0x109`).
+
 ![NESEMU](extras/ILI9341.png)
 **ILI9341** Info about the LCD.
 

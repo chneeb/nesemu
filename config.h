@@ -66,7 +66,7 @@
 //#define SHOW_SPI_TRANSFER_TIME	//in micro seconds
 //#define SHOW_RENDER_VIDEO_TIME	//render & SPI in micro seconds
 
-#define CHEAP_YELLOW_DISPLAY_CONF
+//#define CHEAP_YELLOW_DISPLAY_CONF
 #ifndef CHEAP_YELLOW_DISPLAY_CONF
 
 // LCD Settings using VSPI bus (a must for 80MHz operation)
@@ -104,6 +104,12 @@
 #define CONFIG_SD_CS 5
 
 #endif // #ifndef CHEAP_YELLOW_DISPLAY_CONF
+
+// SD SPI clock; IDF 5 checks the card at this speed and 20 MHz over fly leads
+// fails with a CRC error (0x109). Lower it (e.g. 4000) if mounting fails.
+#define CONFIG_SD_FREQ_KHZ 10000
+// Folder on the card that holds roms.txt and the .nes files ("/spiffs" = card root)
+#define ROM_DIR "/spiffs/nesemu"
 
 //----------------------------------
 //Enable only one controller type!!!
@@ -144,8 +150,13 @@
 // Default I2C ESP32: GPIO 22 (SCL) and GPIO 21 (SDA) 
 // NES Mini input pin mapping 
 #define CONFIG_HW_CONTROLLER_NESMINI  //Define to use NES Mini controller
-#define CONFIG_HW_NESMINI_SDA 22 //    # I2C SDA 21 (22 CYD)
-#define CONFIG_HW_NESMINI_SCL 27 //    # I2C SDL 22 (27 CYD)
+#ifdef CHEAP_YELLOW_DISPLAY_CONF
+#define CONFIG_HW_NESMINI_SDA 22 //    # I2C SDA (CYD connector CN1)
+#define CONFIG_HW_NESMINI_SCL 27 //    # I2C SCL (CYD connector CN1)
+#else
+#define CONFIG_HW_NESMINI_SDA 21 //    # I2C SDA (ESP32 default)
+#define CONFIG_HW_NESMINI_SCL 22 //    # I2C SCL (ESP32 default)
+#endif
 
 // PSX input pin mapping 
 //#define CONFIG_HW_CONTROLLER_PSX	//Define to use PSX controller

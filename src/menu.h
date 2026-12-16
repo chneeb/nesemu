@@ -11,7 +11,11 @@ extern "C" {
  *
  * @return - integer for choosing game partition
  */
-#define ROM_LIST "/spiffs/roms.txt"
+#include "../config.h"
+#ifndef ROM_DIR
+#define ROM_DIR "/spiffs"
+#endif
+#define ROM_LIST ROM_DIR "/roms.txt"
 #define FILENAME_LENGTH 32
 
 char* runMenu();

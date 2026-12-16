@@ -266,9 +266,9 @@ void lcd_init(spi_device_handle_t spi)
     //Reset the display
 #if PIN_NUM_RST >= 0
     gpio_set_level(PIN_NUM_RST, 0);
-    vTaskDelay(100 / portTICK_RATE_MS);
+    vTaskDelay(100 / portTICK_PERIOD_MS);
     gpio_set_level(PIN_NUM_RST, 1);
-    vTaskDelay(100 / portTICK_RATE_MS);
+    vTaskDelay(100 / portTICK_PERIOD_MS);
 #endif
 
     //detect LCD type
@@ -276,7 +276,7 @@ void lcd_init(spi_device_handle_t spi)
     int lcd_detected_type = 0;
     int lcd_type;
 
-    //    printf("LCD ID: %08X\n", lcd_id);
+    printf("LCD ID: %08lX\n", (unsigned long)lcd_id);
     //    if ( lcd_id == 0 ) {
     //zero, ili
     lcd_detected_type = LCD_TYPE_ILI;
@@ -314,7 +314,7 @@ void lcd_init(spi_device_handle_t spi)
         lcd_data(spi, lcd_init_cmds[cmd].data, lcd_init_cmds[cmd].databytes & 0x1F);
         if (lcd_init_cmds[cmd].databytes == 0x80)
         {
-            vTaskDelay(100 / portTICK_RATE_MS);
+            vTaskDelay(100 / portTICK_PERIOD_MS);
         }
         cmd++;
     }
@@ -433,12 +433,12 @@ static char* selectRomFromMenu(spi_device_handle_t spi)
             //touch line[sending_line]; the SPI sending process is still reading from that.
         }
 
-        vTaskDelay(150 / portTICK_RATE_MS);
+        vTaskDelay(150 / portTICK_PERIOD_MS);
     
 	} while ( getSelRom() == NO_ROM_SELECTED );
 		
 	filename[0] = '\0';
-	strcat(filename, "/spiffs/");
+	strcat(filename, ROM_DIR "/");
 	strcat(filename, menuEntries[getSelRom()].fileName);
 	for (int i = 0; i < 2; i++)
 	{
